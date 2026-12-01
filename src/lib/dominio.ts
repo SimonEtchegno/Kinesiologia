@@ -223,9 +223,10 @@ export const TIPOS_SESION: TipoSesion[] = [
     corto: 'Control',
     etiqueta: 'Control / reevaluación',
     grupo: GRUPO_INGRESO,
-    chip: 'bg-slate-100 text-slate-700 ring-slate-300',
-    punto: 'bg-slate-500',
-    borde: 'border-l-slate-400',
+    // Lila intenso: misma familia que Ingreso y Evaluación (el gris queda para "cancelado").
+    chip: 'bg-purple-200 text-purple-950 ring-purple-400/70 dark:bg-purple-800/50 dark:text-purple-100 dark:ring-purple-500/60',
+    punto: 'bg-purple-700',
+    borde: 'border-l-purple-700',
   },
 
   {
@@ -242,9 +243,10 @@ export const TIPOS_SESION: TipoSesion[] = [
     corto: 'Trauma. columna',
     etiqueta: 'Traumatología — columna',
     grupo: GRUPO_TRAUMA,
-    chip: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800/60',
-    punto: 'bg-amber-500',
-    borde: 'border-l-amber-500',
+    // Fucsia intenso (antes ámbar, que ahora es solo de "reprogramado").
+    chip: 'bg-fuchsia-200 text-fuchsia-950 ring-fuchsia-400/70 dark:bg-fuchsia-800/50 dark:text-fuchsia-100 dark:ring-fuchsia-500/60',
+    punto: 'bg-fuchsia-700',
+    borde: 'border-l-fuchsia-700',
   },
   {
     valor: 'Traumatología — miembro superior',
@@ -269,9 +271,10 @@ export const TIPOS_SESION: TipoSesion[] = [
     corto: 'Trauma. post-qx',
     etiqueta: 'Traumatología — post-quirúrgico',
     grupo: GRUPO_TRAUMA,
-    chip: 'bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-800/60',
-    punto: 'bg-red-500',
-    borde: 'border-l-red-500',
+    // Naranja intenso (antes rojo, que ahora es solo de "ausente").
+    chip: 'bg-orange-200 text-orange-950 ring-orange-400/70 dark:bg-orange-800/50 dark:text-orange-100 dark:ring-orange-500/60',
+    punto: 'bg-orange-700',
+    borde: 'border-l-orange-700',
   },
 
   {
@@ -279,9 +282,10 @@ export const TIPOS_SESION: TipoSesion[] = [
     corto: 'Kinesiología',
     etiqueta: 'Kinesiología general',
     grupo: GRUPO_OTRAS,
-    chip: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:ring-sky-800/60',
-    punto: 'bg-sky-500',
-    borde: 'border-l-sky-500',
+    // Cian intenso (antes celeste, que se confundía con "confirmado").
+    chip: 'bg-cyan-200 text-cyan-950 ring-cyan-400/70 dark:bg-cyan-800/50 dark:text-cyan-100 dark:ring-cyan-500/60',
+    punto: 'bg-cyan-700',
+    borde: 'border-l-cyan-700',
   },
   {
     valor: 'Kinesiología respiratoria',
@@ -297,9 +301,10 @@ export const TIPOS_SESION: TipoSesion[] = [
     corto: 'Deportiva',
     etiqueta: 'Kinesiología deportiva',
     grupo: GRUPO_OTRAS,
-    chip: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800/60',
-    punto: 'bg-emerald-500',
-    borde: 'border-l-emerald-500',
+    // Lima intenso (antes esmeralda, que se confundía con "realizado").
+    chip: 'bg-lime-200 text-lime-950 ring-lime-400/70 dark:bg-lime-800/50 dark:text-lime-100 dark:ring-lime-500/60',
+    punto: 'bg-lime-700',
+    borde: 'border-l-lime-700',
   },
   {
     valor: 'Kinesiología neurológica',

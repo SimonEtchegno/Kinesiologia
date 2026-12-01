@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { Encabezado, Vacio } from '@/componentes/ui'
-import { IconoPacientes } from '@/componentes/Iconos'
+import { notFound } from 'next/navigation'
+import { Encabezado } from '@/componentes/ui'
 import { pacientePorId } from '@/lib/datos'
 import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
 import FormularioPaciente from '../../FormularioPaciente'
+import { esUuid } from '../esUuid'
 
 export async function generateMetadata({
   params,
@@ -13,6 +13,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
+  if (!esUuid(id)) return { title: 'Paciente no encontrado' }
   const supabase = await clienteServidor()
   const paciente = await pacientePorId(supabase, id)
   if (!paciente) return { title: 'Paciente no encontrado' }
@@ -28,24 +29,12 @@ export default async function PaginaEditarPaciente({
 }) {
   const { id: pacienteId } = await params
   await exigirSesion()
+  if (!esUuid(pacienteId)) notFound()
   const supabase = await clienteServidor()
 
   const paciente = await pacientePorId(supabase, pacienteId)
 
-  if (!paciente) {
-    return (
-      <Vacio
-        Icono={IconoPacientes}
-        titulo="No encontramos al paciente"
-        texto="Puede que haya sido eliminado."
-        accion={
-          <Link href="/pacientes" className="boton-secundario boton-chico">
-            Volver a la lista
-          </Link>
-        }
-      />
-    )
-  }
+  if (!paciente) notFound()
 
   return (
     <div className="mx-auto max-w-3xl">

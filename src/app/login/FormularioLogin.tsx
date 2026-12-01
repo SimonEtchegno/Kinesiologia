@@ -7,6 +7,7 @@ import BotonEnviar from '@/componentes/BotonEnviar'
 import BotonGoogle from '@/componentes/BotonGoogle'
 import { clienteNavegador } from '@/lib/supabase/navegador'
 import { mensajeDeError } from '@/lib/supabase/mensajes'
+import { volverSeguro } from './volverSeguro'
 
 interface EstadoLogin {
   error?: string
@@ -30,7 +31,8 @@ export default function FormularioLogin({
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return { error: mensajeDeError(error) }
 
-    router.replace(volver)
+    // Revalidamos acá también: el prop podría venir de otro lado en el futuro.
+    router.replace(volverSeguro(volver))
     router.refresh()
     return {}
   }, errorInicial ? { error: errorInicial } : {})

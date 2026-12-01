@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import {
   IconoAgenda,
   IconoHistorial,
@@ -7,7 +8,6 @@ import {
   IconoMail,
   IconoMas,
   IconoNota,
-  IconoPacientes,
   IconoTelefono,
 } from '@/componentes/Iconos'
 import AvisoPrecauciones from '@/componentes/AvisoPrecauciones'
@@ -21,6 +21,7 @@ import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
 import { mensajeLibre } from '@/lib/whatsapp'
 import { cambiarActivoPaciente } from '../acciones'
+import { esUuid } from './esUuid'
 
 export async function generateMetadata({
   params,
@@ -28,6 +29,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
+  if (!esUuid(id)) return { title: 'Paciente no encontrado' }
   const supabase = await clienteServidor()
   const paciente = await pacientePorId(supabase, id)
   if (!paciente) return { title: 'Paciente no encontrado' }
@@ -43,6 +45,7 @@ export default async function PaginaPaciente({
 }) {
   const { id: pacienteId } = await params
   const sesion = await exigirSesion()
+  if (!esUuid(pacienteId)) notFound()
   const supabase = await clienteServidor()
 
   const [paciente, { turnos, observacionPorTurno }, profesionales] = await Promise.all([
@@ -51,20 +54,7 @@ export default async function PaginaPaciente({
     listarProfesionales(supabase, false),
   ])
 
-  if (!paciente) {
-    return (
-      <Vacio
-        Icono={IconoPacientes}
-        titulo="No encontramos al paciente"
-        texto="Puede que haya sido eliminado."
-        accion={
-          <Link href="/pacientes" className="boton-secundario boton-chico">
-            Volver a la lista
-          </Link>
-        }
-      />
-    )
-  }
+  if (!paciente) notFound()
 
   const nombrePor = new Map(profesionales.map((p) => [p.id, p.nombre]))
   const realizados = turnos.filter((t) => t.estado === 'realizado')

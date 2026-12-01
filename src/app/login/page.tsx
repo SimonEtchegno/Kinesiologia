@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import { IconoAgenda, IconoEscudo, IconoNota, IconoReportes } from '@/componentes/Iconos'
 import FormularioLogin from './FormularioLogin'
+import { volverSeguro } from './volverSeguro'
 
 const PUNTOS = [
   {
@@ -33,7 +34,7 @@ export default function PaginaLogin() {
 
 function Login() {
   const params = useSearchParams()
-  const volver = params.get('volver') ?? '/agenda'
+  const volver = volverSeguro(params.get('volver'))
   const errorInicial = params.get('error') ?? undefined
 
   return (

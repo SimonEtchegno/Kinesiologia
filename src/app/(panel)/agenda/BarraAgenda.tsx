@@ -11,12 +11,14 @@ import {
   IconoSede,
 } from '@/componentes/Iconos'
 import type { Perfil, Sede } from '@/lib/dominio'
-import { formatearFechaLarga, formatearRangoSemana, hoyISO, sumarDias } from '@/lib/fechas'
+import { formatearFechaLarga, formatearRangoSemana, sumarDias } from '@/lib/fechas'
 
 export type Vista = 'dia' | 'semana'
 
 interface Props {
   fecha: string
+  /** Hoy en la zona del centro, calculado en el servidor (evita desfasaje de hidratación). */
+  hoy: string
   vista: Vista
   prof: string
   sede: string
@@ -29,6 +31,7 @@ interface Props {
 
 export default function BarraAgenda({
   fecha,
+  hoy,
   vista,
   prof,
   sede,
@@ -50,7 +53,6 @@ export default function BarraAgenda({
   }
 
   const paso = vista === 'dia' ? 1 : 7
-  const hoy = hoyISO()
   const esFechaHoy = fecha === hoy
 
   return (

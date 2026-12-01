@@ -1,38 +1,68 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { IconoLuna, IconoSol } from '@/componentes/Iconos'
 
-export default function BotonTema({ compacto = false }: { compacto?: boolean }) {
-  const [esOscuro, setEsOscuro] = useState(false)
-  const [montado, setMontado] = useState(false)
+// El tema vive en localStorage (+ preferencia del sistema): lo leemos como
+// "store externo" con useSyncExternalStore en vez de copiarlo a un estado en
+// un effect. En el servidor (y en la hidratación) vale null → placeholder.
+const oyentes = new Set<() => void>()
 
+function suscribir(oyente: () => void) {
+  oyentes.add(oyente)
+  return () => {
+    oyentes.delete(oyente)
+  }
+}
+
+// Lo que eligió el usuario en esta pestaña (por si localStorage no anda).
+let eleccion: boolean | null = null
+
+function leerOscuro(): boolean {
+  if (eleccion !== null) return eleccion
+  let temaGuardado: string | null = null
+  try {
+    temaGuardado = localStorage.getItem('tema')
+  } catch {
+    // Sin acceso a localStorage: seguimos la preferencia del sistema.
+  }
+  const prefiereOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches
+  return temaGuardado === 'dark' || (!temaGuardado && prefiereOscuro)
+}
+
+function enServidor(): null {
+  return null
+}
+
+function aplicarClase(oscuro: boolean) {
+  if (oscuro) {
+    document.documentElement.classList.add('dark')
+  } else {
+    document.documentElement.classList.remove('dark')
+  }
+}
+
+export default function BotonTema({ compacto = false }: { compacto?: boolean }) {
+  const esOscuro = useSyncExternalStore<boolean | null>(suscribir, leerOscuro, enServidor)
+
+  // Sincroniza la clase del <html> con el tema leído (no toca estado de React).
   useEffect(() => {
-    setMontado(true)
-    const temaGuardado = localStorage.getItem('tema')
-    const prefiereOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches
-    const oscuro = temaGuardado === 'dark' || (!temaGuardado && prefiereOscuro)
-    setEsOscuro(oscuro)
-    if (oscuro) {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
-  }, [])
+    if (esOscuro !== null) aplicarClase(esOscuro)
+  }, [esOscuro])
 
   function alternar() {
     const nuevo = !esOscuro
-    setEsOscuro(nuevo)
-    if (nuevo) {
-      document.documentElement.classList.add('dark')
-      localStorage.setItem('tema', 'dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-      localStorage.setItem('tema', 'light')
+    eleccion = nuevo
+    aplicarClase(nuevo)
+    try {
+      localStorage.setItem('tema', nuevo ? 'dark' : 'light')
+    } catch {
+      // Sin localStorage el cambio dura hasta recargar.
     }
+    for (const oyente of oyentes) oyente()
   }
 
-  if (!montado) {
+  if (esOscuro === null) {
     return <div className={compacto ? 'size-9' : 'h-8 w-full'} aria-hidden="true" />
   }
 

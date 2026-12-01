@@ -6,7 +6,15 @@ import type { SVGProps } from 'react'
  */
 type Props = SVGProps<SVGSVGElement>
 
+/**
+ * Por defecto el ícono es decorativo (aria-hidden). Si se le pasa
+ * `aria-label` (o `aria-labelledby`), pasa a ser una imagen con nombre
+ * accesible: lo anuncian los lectores de pantalla y muestra el texto
+ * al pasar el cursor.
+ */
 function Base({ children, ...props }: Props) {
+  const etiqueta = props['aria-label']
+  const conNombre = !!etiqueta || !!props['aria-labelledby']
   return (
     <svg
       viewBox="0 0 24 24"
@@ -15,10 +23,12 @@ function Base({ children, ...props }: Props) {
       strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
-      aria-hidden="true"
+      aria-hidden={conNombre ? undefined : true}
+      role={conNombre ? 'img' : undefined}
       className="size-5"
       {...props}
     >
+      {etiqueta && <title>{etiqueta}</title>}
       {children}
     </svg>
   )
@@ -100,6 +110,14 @@ export const IconoCheck = (p: Props) => (
 export const IconoX = (p: Props) => (
   <Base {...p}>
     <path d="M6 6l12 12M18 6 6 18" />
+  </Base>
+)
+
+/** Círculo tachado: turno cancelado. */
+export const IconoProhibido = (p: Props) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M6 6l12 12" />
   </Base>
 )
 

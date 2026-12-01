@@ -87,7 +87,7 @@ export async function crearTurno(_previo: Resultado, datos: FormData): Promise<R
   if (!profesionalId) return { error: 'Elegí el profesional que va a atender.' }
   if (!esISO(fecha)) return { error: 'La fecha no es válida.' }
   if (!esHora(horaInicio)) return { error: 'El horario no es válido.' }
-  if (yaPaso(fecha, horaInicio)) return { error: 'Ese horario ya pasó. Elegí uno más adelante.' }
+  if (yaPaso(fecha, horaInicio, sesion.zonaHoraria)) return { error: 'Ese horario ya pasó. Elegí uno más adelante.' }
   if (!Number.isFinite(duracion) || duracion < 10 || duracion > 240) {
     return { error: 'La duración tiene que estar entre 10 y 240 minutos.' }
   }
@@ -214,7 +214,7 @@ export async function reprogramarTurno(_previo: Resultado, datos: FormData): Pro
   const forzar = datos.get('forzar_fuera_de_horario') === 'si'
 
   if (!esISO(fecha) || !esHora(horaInicio)) return { error: 'Revisá la fecha y el horario.' }
-  if (yaPaso(fecha, horaInicio)) return { error: 'Ese horario ya pasó. Elegí uno más adelante.' }
+  if (yaPaso(fecha, horaInicio, sesion.zonaHoraria)) return { error: 'Ese horario ya pasó. Elegí uno más adelante.' }
 
   const turno = await turnoPorId(supabase, turnoId)
   if (!turno) return { error: 'No encontramos el turno.' }
@@ -359,7 +359,7 @@ export async function marcarTurno(datos: FormData): Promise<void> {
   if (turno.estado === 'cancelado') return
   // Registro clínico: solo quien atiende, ni siquiera quien lo cargó.
   if (turno.profesional_id !== sesion.perfil.id) return
-  if (!yaPaso(turno.fecha, hhmm(turno.hora_inicio))) return
+  if (!yaPaso(turno.fecha, hhmm(turno.hora_inicio), sesion.zonaHoraria)) return
 
   const { error } = await supabase.from('turnos').update({ estado }).eq('id', turno.id)
   if (error) return
