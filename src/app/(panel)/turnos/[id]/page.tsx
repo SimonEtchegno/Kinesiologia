@@ -38,6 +38,7 @@ import {
 } from '@/lib/fechas'
 import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
+import { esUuid } from '@/lib/uuid'
 import { mensajeSegunTipo } from '@/lib/whatsapp'
 import { marcarTurno } from '../acciones'
 import AccionesTurno from './AccionesTurno'
@@ -50,7 +51,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id: turnoId } = await params
-  if (!ES_UUID.test(turnoId)) return { title: 'Turno no encontrado' }
+  if (!esUuid(turnoId)) return { title: 'Turno no encontrado' }
   const supabase = await clienteServidor()
   const turno = await turnoPorId(supabase, turnoId)
 
@@ -63,9 +64,6 @@ export async function generateMetadata({
     title: `${paciente} · ${formatearFechaCorta(turno.fecha)}`,
   }
 }
-
-/** Un id que no es UUID ni se consulta: Postgres respondería con error. */
-const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const ETIQUETA_EVENTO: Record<string, string> = {
   creado: 'Turno creado',
@@ -81,7 +79,7 @@ const ETIQUETA_EVENTO: Record<string, string> = {
 export default async function PaginaTurno({ params }: { params: Promise<{ id: string }> }) {
   const { id: turnoId } = await params
   const sesion = await exigirSesion()
-  if (!ES_UUID.test(turnoId)) notFound()
+  if (!esUuid(turnoId)) notFound()
   const supabase = await clienteServidor()
 
   const turno = await turnoPorId(supabase, turnoId)

@@ -19,6 +19,7 @@ import {
   type Sede,
 } from '@/lib/dominio'
 import { hhmm } from '@/lib/fechas'
+import { nuevoUuid } from '@/lib/uuid'
 import { linkWhatsApp, mensajeSegunTipo } from '@/lib/whatsapp'
 import { crearTurno } from '../acciones'
 
@@ -106,6 +107,24 @@ export default function FormularioTurno({
   // el envío dos veces antes de que se deshabilite. Esta ref bloquea el
   // segundo envío al toque, sin esperar al re-render.
   const enviandoRef = useRef(false)
+
+  // Claves de idempotencia (ver src/lib/altaTurno.ts): una sola vez por
+  // formulario, y se reusan en cada reintento de este mismo formulario,
+  // así un envío que llega dos veces al servidor crea un solo turno (y un
+  // solo paciente). Se generan en el primer clic y no en el render: el
+  // componente también se renderiza en el servidor y un UUID distinto en
+  // la hidratación dejaría el input con un valor y el estado con otro.
+  // El formulario no se reusa para otro turno: al confirmarse se reemplaza
+  // por la pantalla de "turno cargado" (y desde ahí solo se sale navegando).
+  const clavesRef = useRef<{ turno: string; paciente: string } | null>(null)
+  const claveTurnoRef = useRef<HTMLInputElement>(null)
+  const clavePacienteRef = useRef<HTMLInputElement>(null)
+  function ponerClaves() {
+    clavesRef.current ??= { turno: nuevoUuid(), paciente: nuevoUuid() }
+    if (claveTurnoRef.current) claveTurnoRef.current.value = clavesRef.current.turno
+    if (clavePacienteRef.current) clavePacienteRef.current.value = clavesRef.current.paciente
+  }
+
   useEffect(() => {
     if (estado.error) enviandoRef.current = false
   }, [estado.error])
@@ -258,6 +277,9 @@ export default function FormularioTurno({
   return (
     <form action={accion} className="space-y-6">
       <input type="hidden" name="duracion" value={duracion} />
+      {/* Sin value controlado: los completa ponerClaves() al confirmar. */}
+      <input ref={claveTurnoRef} type="hidden" name="clave_turno" defaultValue="" />
+      <input ref={clavePacienteRef} type="hidden" name="clave_paciente" defaultValue="" />
 
       {estado.error && (
         <div className="aviso-error" role="alert">
@@ -492,6 +514,8 @@ export default function FormularioTurno({
               return
             }
             enviandoRef.current = true
+            // El clic llega antes que el submit: el FormData ya las lleva.
+            ponerClaves()
             ventanaRef.current = centro.whatsapp_ingreso_automatico
               ? window.open('about:blank', '_blank')
               : null
