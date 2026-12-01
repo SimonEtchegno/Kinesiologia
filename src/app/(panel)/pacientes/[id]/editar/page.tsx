@@ -5,7 +5,7 @@ import { pacientePorId } from '@/lib/datos'
 import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
 import FormularioPaciente from '../../FormularioPaciente'
-import { esUuid } from '../esUuid'
+import { esUuid } from '@/lib/uuid'
 
 export async function generateMetadata({
   params,
