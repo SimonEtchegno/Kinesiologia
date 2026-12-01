@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import type { Centro, Perfil } from './dominio'
+import { zonaValida } from './fechas'
 import { clienteServidor } from './supabase/servidor'
 
 export interface Sesion {
@@ -21,6 +22,11 @@ export interface Sesion {
    * RLS (0009): esto solo evita ofrecer en la UI algo que va a volver vacío.
    */
   veTodosLosTurnos: boolean
+  /**
+   * Zona IANA del centro (centros.zona_horaria, migración 0004). Si la
+   * columna no existe o el valor no es válido: America/Argentina/Buenos_Aires.
+   */
+  zonaHoraria: string
 }
 
 /**
@@ -46,27 +52,46 @@ export const obtenerSesion = cache(async (): Promise<Sesion | null> => {
   }
   if (!userId) return null
 
-  const respuesta = await supabase
-    .from('perfiles')
-    .select(
-      'id, centro_id, nombre, email, rol, especialidad, telefono, activo, debe_cambiar_password, ' +
-        'acepta_reservas_online, duracion_turno_min, ' +
-        'centro:centros(id, nombre, kinesiologos_pueden_crear_turnos, duracion_turno_min, ' +
-        'reservas_publicas, whatsapp_ingreso_automatico, telefono)',
-    )
-    .eq('id', userId)
-    .maybeSingle()
+  const consultar = (conZona: boolean) =>
+    supabase
+      .from('perfiles')
+      .select(
+        'id, centro_id, nombre, email, rol, especialidad, telefono, activo, debe_cambiar_password, ' +
+          'acepta_reservas_online, duracion_turno_min, ' +
+          'centro:centros(id, nombre, kinesiologos_pueden_crear_turnos, duracion_turno_min, ' +
+          'reservas_publicas, whatsapp_ingreso_automatico, telefono' +
+          (conZona ? ', zona_horaria' : '') +
+          ')',
+      )
+      .eq('id', userId)
+      .maybeSingle()
+
+  let respuesta = await consultar(true)
+  // Instalaciones sin la migración 0004 no tienen centros.zona_horaria:
+  // en ese caso repetimos sin la columna y usamos la zona por defecto.
+  if (respuesta.error && faltaColumnaZona(respuesta.error)) {
+    respuesta = await consultar(false)
+  }
+
+  // Un error de la consulta (red, timeout, la base caída) NO es "sin
+  // perfil": si devolviéramos null, exigirSesion cerraría la sesión de
+  // alguien que está bien. Lo dejamos subir al error boundary.
+  if (respuesta.error) {
+    throw new Error('No se pudo leer el perfil: ' + respuesta.error.message)
+  }
 
   // Sin tipos generados de la base, Supabase no puede inferir la forma de la fila.
+  type CentroFila = Centro & { zona_horaria?: string | null }
   const data = respuesta.data as unknown as
-    | (Perfil & { centro: Centro | Centro[] | null })
+    | (Perfil & { centro: CentroFila | CentroFila[] | null })
     | null
 
   if (!data || !data.activo) return null
 
   // La relación puede venir como objeto o como array de uno; normalizamos.
-  const centro = Array.isArray(data.centro) ? data.centro[0] : data.centro
-  if (!centro) return null
+  const centroFila = Array.isArray(data.centro) ? data.centro[0] : data.centro
+  if (!centroFila) return null
+  const { zona_horaria: zonaCruda, ...centro } = centroFila
 
   const perfil: Perfil = {
     id: data.id,
@@ -90,8 +115,17 @@ export const obtenerSesion = cache(async (): Promise<Sesion | null> => {
     esAdmin,
     puedeCargarTurnos: esAdmin || centro.kinesiologos_pueden_crear_turnos,
     veTodosLosTurnos: false,
+    zonaHoraria: zonaValida(zonaCruda),
   }
 })
+
+/** ¿El error es "no existe la columna zona_horaria"? (base sin la migración 0004) */
+function faltaColumnaZona(error: { code?: string; message?: string }): boolean {
+  return (
+    (error.code === '42703' || error.code === 'PGRST204' || /column/i.test(error.message ?? '')) &&
+    /zona_horaria/.test(error.message ?? '')
+  )
+}
 
 /** Para páginas del panel: si no hay sesión, al login. */
 export async function exigirSesion(): Promise<Sesion> {

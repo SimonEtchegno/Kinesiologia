@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Encabezado } from '@/componentes/ui'
 import { ventanaHoraria } from '@/lib/agenda'
 import { horariosDelCentro, listarProfesionales, listarSedes, turnosEnRango } from '@/lib/datos'
-import { esISO, hoyISO, semanaDe } from '@/lib/fechas'
+import { ahoraEnZona, esISO, semanaDe } from '@/lib/fechas'
 import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
 import BarraAgenda, { type Vista } from './BarraAgenda'
@@ -29,7 +29,11 @@ export default async function PaginaAgenda({
   const sesion = await exigirSesion()
   const sp = await searchParams
 
-  const hoy = hoyISO()
+  // "Ahora" en la zona del centro, calculado una sola vez acá y pasado como
+  // prop a los componentes cliente: así el HTML del servidor y la
+  // hidratación en el navegador usan exactamente el mismo valor.
+  const ahora = ahoraEnZona(sesion.zonaHoraria)
+  const hoy = ahora.fecha
   const fecha = esISO(sp.fecha) ? sp.fecha : hoy
   const vista: Vista = sp.vista === 'semana' ? 'semana' : 'dia'
   // Cada profesional ve solo su propia agenda. No depende de ser admin
@@ -92,6 +96,7 @@ export default async function PaginaAgenda({
 
       <BarraAgenda
         fecha={fecha}
+        hoy={hoy}
         vista={vista}
         prof={prof}
         sede={sede}
@@ -103,7 +108,7 @@ export default async function PaginaAgenda({
 
       {turnos.length > 0 && (
         <div className="mb-5 flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
-          <div className="inline-flex items-center gap-2 rounded-xl border border-linea bg-white px-3 py-1.5 shadow-2xs dark:bg-slate-850 dark:border-slate-800">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-linea bg-white px-3 py-1.5 shadow-2xs dark:border-slate-800">
             <span className="size-2 rounded-full bg-slate-400" />
             <span className="text-slate-500 dark:text-slate-400">Total:</span>
             <span className="font-bold text-slate-900 dark:text-white tabular-nums">{turnos.length}</span>
@@ -135,6 +140,9 @@ export default async function PaginaAgenda({
           turnosPorDia={turnosPorDia}
           ventana={ventana}
           hoy={hoy}
+          ahora={ahora}
+          zona={sesion.zonaHoraria}
+          filtros={{ prof: sp.prof ?? '', sede: sp.sede ?? '' }}
           mostrarProfesional={mostrarProfesional}
           miId={sesion.perfil.id}
         />
@@ -144,6 +152,7 @@ export default async function PaginaAgenda({
           mostrarProfesional={mostrarProfesional}
           sesion={sesion}
           fecha={fecha}
+          ahora={ahora}
         />
       )}
 

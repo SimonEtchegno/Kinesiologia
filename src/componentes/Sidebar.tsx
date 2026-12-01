@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   IconoAgenda,
   IconoConfig,
@@ -45,6 +45,60 @@ export default function Sidebar({ nombre, email, rolEtiqueta, centro, esAdmin, a
     setRutaPrevia(pathname)
     setAbierto(false)
   }
+
+  const botonAbrirRef = useRef<HTMLButtonElement>(null)
+  const cajonRef = useRef<HTMLElement>(null)
+
+  // Cajón mobile como diálogo modal: lleva el foco adentro, lo mantiene ahí
+  // (Tab / Shift+Tab dan la vuelta), cierra con Escape, bloquea el scroll del
+  // fondo y, al cerrarse, devuelve el foco al botón que lo abrió.
+  useEffect(() => {
+    if (!abierto) return
+    const cajon = cajonRef.current
+    const botonAbrir = botonAbrirRef.current
+    if (!cajon) return
+
+    const enfocables = () =>
+      Array.from(
+        cajon.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.getClientRects().length > 0)
+
+    const overflowPrevio = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    enfocables()[0]?.focus()
+
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setAbierto(false)
+        return
+      }
+      if (e.key !== 'Tab' || !cajon) return
+      const lista = enfocables()
+      if (lista.length === 0) return
+      const primero = lista[0]!
+      const ultimo = lista[lista.length - 1]!
+      const activo = document.activeElement
+      const adentro = activo instanceof Node && cajon.contains(activo)
+      if (e.shiftKey && (activo === primero || !adentro)) {
+        e.preventDefault()
+        ultimo.focus()
+      } else if (!e.shiftKey && (activo === ultimo || !adentro)) {
+        e.preventDefault()
+        primero.focus()
+      }
+    }
+
+    document.addEventListener('keydown', alTeclear)
+    return () => {
+      document.removeEventListener('keydown', alTeclear)
+      document.body.style.overflow = overflowPrevio
+      // Si el botón ya no se ve (p. ej. se agrandó la ventana a escritorio), no pasa nada.
+      botonAbrir?.focus()
+    }
+  }, [abierto])
 
   const items = ITEMS.filter((i) => !i.soloAdmin || esAdmin)
 
@@ -126,10 +180,13 @@ export default function Sidebar({ nombre, email, rolEtiqueta, centro, esAdmin, a
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-linea bg-white/90 px-4 py-3 backdrop-blur lg:hidden no-imprimir">
         <div className="flex items-center gap-3">
           <button
+            ref={botonAbrirRef}
             type="button"
             onClick={() => setAbierto(true)}
             className="boton-fantasma boton-chico"
             aria-label="Abrir menú"
+            aria-expanded={abierto}
+            aria-haspopup="dialog"
           >
             <IconoMenu className="size-5" />
           </button>
@@ -141,13 +198,22 @@ export default function Sidebar({ nombre, email, rolEtiqueta, centro, esAdmin, a
       {/* Cajón mobile */}
       {abierto && (
         <div className="fixed inset-0 z-40 lg:hidden">
+          {/* Fondo: cierra al tocarlo. Fuera del orden de tabulación (ya hay
+              un botón "Cerrar menú" dentro del cajón). */}
           <button
             type="button"
-            aria-label="Cerrar menú"
+            tabIndex={-1}
+            aria-hidden="true"
             onClick={() => setAbierto(false)}
             className="absolute inset-0 bg-slate-900/40"
           />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-linea bg-white">
+          <aside
+            ref={cajonRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú"
+            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto overscroll-contain border-r border-linea bg-white"
+          >
             {contenido}
           </aside>
         </div>

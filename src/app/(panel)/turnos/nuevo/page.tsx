@@ -21,7 +21,7 @@ export default async function PaginaNuevoTurno({
   if (!sesion.puedeCargarTurnos) redirect('/agenda')
 
   const sp = await searchParams
-  const fecha = esISO(sp.fecha) ? sp.fecha! : hoyISO()
+  const fecha = esISO(sp.fecha) ? sp.fecha! : hoyISO(sesion.zonaHoraria)
   const supabase = await clienteServidor()
 
   const [profesionalesTodos, sedes, pacientes, conHistorial] = await Promise.all([
@@ -53,7 +53,14 @@ export default async function PaginaNuevoTurno({
       : (profesionales.find((p) => p.id === profesionalId)?.duracion_turno_min ??
          sesion.centro.duracion_turno_min)
 
-  const disponibilidad = await slotsDisponibles(supabase, profesionalId, fecha, duracion)
+  const disponibilidad = await slotsDisponibles(
+    supabase,
+    profesionalId,
+    fecha,
+    duracion,
+    undefined,
+    sesion.zonaHoraria,
+  )
 
   const pacienteParam = sp.paciente
   const pacienteInicial =

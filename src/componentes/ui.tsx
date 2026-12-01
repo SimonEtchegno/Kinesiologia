@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
+import { IconoCheck, IconoProhibido, IconoReloj, IconoX } from '@/componentes/Iconos'
 import { ESTADOS, type EstadoTurno } from '@/lib/dominio'
 
 /** Encabezado de pantalla: título, bajada y acciones a la derecha. */
@@ -22,11 +23,59 @@ export function Encabezado({
   )
 }
 
+/**
+ * Ícono de cada estado. El estado nunca se indica solo con color: confirmado
+ * es el estado "normal" y no lleva marca; el resto tiene su forma propia.
+ */
+export const ICONO_ESTADO: Record<EstadoTurno, ComponentType<SVGProps<SVGSVGElement>> | null> = {
+  confirmado: null,
+  reprogramado: IconoReloj,
+  realizado: IconoCheck,
+  ausente: IconoX,
+  cancelado: IconoProhibido,
+}
+
+const FONDO_MARCA: Record<EstadoTurno, string> = {
+  confirmado: '',
+  reprogramado: 'bg-amber-600',
+  realizado: 'bg-acento-600',
+  ausente: 'bg-rose-600',
+  cancelado: 'bg-slate-500',
+}
+
+/**
+ * Marca redonda con el ícono del estado (✓ realizado, ✕ ausente, reloj
+ * reprogramado, círculo tachado cancelado). Confirmado no lleva marca.
+ * Es decorativa: el estado tiene que estar escrito en otro lado (tooltip,
+ * etiqueta) para los lectores de pantalla.
+ */
+export function MarcaEstado({ estado, className = '' }: { estado: EstadoTurno; className?: string }) {
+  const Icono = ICONO_ESTADO[estado]
+  if (!Icono) return null
+  return (
+    <span
+      aria-hidden="true"
+      className={
+        'grid size-4 shrink-0 place-items-center rounded-full text-white shadow-xs ring-1 ring-white/80 dark:ring-black/40 ' +
+        FONDO_MARCA[estado] +
+        (className ? ' ' + className : '')
+      }
+    >
+      <Icono className="size-2.5" strokeWidth={3.25} />
+    </span>
+  )
+}
+
 export function ChipEstado({ estado }: { estado: EstadoTurno }) {
   const { etiqueta, chip, punto } = ESTADOS[estado]
+  const Icono = ICONO_ESTADO[estado]
   return (
     <span className={'chip ' + chip}>
-      <span className={'size-1.5 rounded-full ' + punto} />
+      {Icono ? (
+        <Icono className="size-3.5 shrink-0" strokeWidth={2.5} />
+      ) : (
+        <span className={'size-1.5 rounded-full ' + punto} />
+      )}
       {etiqueta}
     </span>
   )

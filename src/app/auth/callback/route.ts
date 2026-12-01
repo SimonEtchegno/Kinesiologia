@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { clienteServidor } from '@/lib/supabase/servidor'
 import { mensajeDeError } from '@/lib/supabase/mensajes'
+import { volverSeguro } from '@/app/login/volverSeguro'
 
 /**
  * Vuelta de Google (y de cualquier otro login por OAuth, o de un link de
@@ -11,8 +12,12 @@ import { mensajeDeError } from '@/lib/supabase/mensajes'
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  let volver = searchParams.get('volver') ?? '/agenda'
-  if (!volver.startsWith('/')) volver = '/' + volver
+  // Solo rutas internas: cualquier otra cosa ("//otro.com", "/\otro.com"…) va a la agenda.
+  const volver = volverSeguro(searchParams.get('volver'))
+
+  // En Vercel x-forwarded-host lo pone la plataforma (el cliente no lo puede
+  // falsificar). Si algún día se autohospeda detrás de otro proxy, revisar
+  // que ese proxy lo pise siempre.
 
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
   const proto = request.headers.get('x-forwarded-proto') ?? (request.url.startsWith('https') ? 'https' : 'http')

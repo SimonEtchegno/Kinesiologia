@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import {
   IconoCheck,
   IconoHistorial,
@@ -12,7 +13,7 @@ import {
 import AvisoPrecauciones from '@/componentes/AvisoPrecauciones'
 import BotonEnviar from '@/componentes/BotonEnviar'
 import EnviarWhatsApp from '@/componentes/EnviarWhatsApp'
-import { ChipEstado, Dato, Encabezado, Vacio } from '@/componentes/ui'
+import { ChipEstado, Dato, Encabezado } from '@/componentes/ui'
 import {
   COBERTURAS,
   ESTADOS_CERRADOS,
@@ -26,7 +27,15 @@ import {
   slotsDisponibles,
   turnoPorId,
 } from '@/lib/datos'
-import { formatearFechaCorta, formatearFechaLarga, hhmm, minutos, yaPaso } from '@/lib/fechas'
+import {
+  fechaDeTimestamp,
+  formatearFechaCorta,
+  formatearFechaLarga,
+  hhmm,
+  horaDeTimestamp,
+  minutos,
+  yaPaso,
+} from '@/lib/fechas'
 import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
 import { mensajeSegunTipo } from '@/lib/whatsapp'
@@ -41,6 +50,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id: turnoId } = await params
+  if (!ES_UUID.test(turnoId)) return { title: 'Turno no encontrado' }
   const supabase = await clienteServidor()
   const turno = await turnoPorId(supabase, turnoId)
 
@@ -53,6 +63,9 @@ export async function generateMetadata({
     title: `${paciente} · ${formatearFechaCorta(turno.fecha)}`,
   }
 }
+
+/** Un id que no es UUID ni se consulta: Postgres respondería con error. */
+const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const ETIQUETA_EVENTO: Record<string, string> = {
   creado: 'Turno creado',
@@ -68,24 +81,13 @@ const ETIQUETA_EVENTO: Record<string, string> = {
 export default async function PaginaTurno({ params }: { params: Promise<{ id: string }> }) {
   const { id: turnoId } = await params
   const sesion = await exigirSesion()
+  if (!ES_UUID.test(turnoId)) notFound()
   const supabase = await clienteServidor()
 
   const turno = await turnoPorId(supabase, turnoId)
 
-  if (!turno) {
-    return (
-      <Vacio
-        Icono={IconoPacientes}
-        titulo="No encontramos el turno"
-        texto="Puede que haya sido eliminado."
-        accion={
-          <Link href="/agenda" className="boton-secundario boton-chico">
-            Volver a la agenda
-          </Link>
-        }
-      />
-    )
-  }
+  if (!turno) notFound()
+  const zona = sesion.zonaHoraria
 
   // Lo atiendo yo, o lo cargué yo para una colega (y entonces lo puedo
   // corregir, pero no marcarlo ni escribirle la nota clínica).
@@ -93,7 +95,7 @@ export default async function PaginaTurno({ params }: { params: Promise<{ id: st
   const paraOtra = !atiendo
   const puedeCorregir = atiendo || turno.created_by === sesion.perfil.id
   const abierto = !ESTADOS_CERRADOS.includes(turno.estado)
-  const llego = yaPaso(turno.fecha, hhmm(turno.hora_inicio))
+  const llego = yaPaso(turno.fecha, hhmm(turno.hora_inicio), zona)
   const duracion = minutos(turno.hora_fin) - minutos(turno.hora_inicio)
   const tipo = tipoSesionDe(turno.tipo_sesion)
 
@@ -102,7 +104,7 @@ export default async function PaginaTurno({ params }: { params: Promise<{ id: st
     eventosDeTurno(supabase, turnoId),
     listarProfesionales(supabase, false),
     abierto && puedeCorregir
-      ? slotsDisponibles(supabase, turno.profesional_id, turno.fecha, duracion, turno.id).then((d) => d.libres)
+      ? slotsDisponibles(supabase, turno.profesional_id, turno.fecha, duracion, turno.id, zona).then((d) => d.libres)
       : Promise.resolve([]),
   ])
 
@@ -312,9 +314,9 @@ export default async function PaginaTurno({ params }: { params: Promise<{ id: st
                   <p className="font-medium text-slate-800">{ETIQUETA_EVENTO[ev.tipo] ?? ev.tipo}</p>
                   {ev.detalle && <p className="text-slate-500">{ev.detalle}</p>}
                   <p className="text-xs text-slate-400">
-                    {formatearFechaCorta(ev.created_at.slice(0, 10))}
+                    {formatearFechaCorta(fechaDeTimestamp(ev.created_at, zona))}
                     {' · '}
-                    {new Date(ev.created_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
+                    {horaDeTimestamp(ev.created_at, zona)}
                     {ev.usuario_id ? ' · ' + (nombrePor.get(ev.usuario_id) ?? '—') : ''}
                   </p>
                 </div>

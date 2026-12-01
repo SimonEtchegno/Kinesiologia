@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Fragment } from 'react'
 import BotonEnviar from '@/componentes/BotonEnviar'
 import {
   IconoAgenda,
@@ -18,7 +19,7 @@ import {
   tipoSesionDe,
   type TurnoExpandido,
 } from '@/lib/dominio'
-import { hhmm, yaPaso } from '@/lib/fechas'
+import { hhmm, minutos, yaPasoRespecto, type Momento } from '@/lib/fechas'
 import type { Sesion } from '@/lib/sesion'
 import { marcarTurno } from '../turnos/acciones'
 
@@ -27,6 +28,30 @@ interface Props {
   mostrarProfesional: boolean
   sesion: Sesion
   fecha: string
+  /** Hora de pared actual del centro, calculada en el servidor (evita desfasaje de hidratación). */
+  ahora: Momento
+}
+
+/*
+ * Botones de acción rápida: en el celular, al menos 44 px de alto (se tocan
+ * con el pulgar entre paciente y paciente) y texto legible; desde sm vuelven
+ * al tamaño compacto de antes.
+ */
+const BOTON_RAPIDO =
+  'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold ' +
+  'sm:min-h-0 sm:flex-none sm:px-3 sm:py-1.5 sm:text-xs'
+
+/** Separador "Ahora" entre los turnos de hoy (usa el `ahora` del servidor). */
+function MarcadorAhora({ hora }: { hora: string }) {
+  return (
+    <li className="flex items-center gap-2 px-1" aria-label={'Ahora, ' + hora}>
+      <span className="size-2.5 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />
+      <span className="text-xs font-semibold tabular-nums text-rose-600 dark:text-rose-400" aria-hidden="true">
+        Ahora · {hora}
+      </span>
+      <span className="h-0.5 flex-1 rounded-full bg-rose-500/70" aria-hidden="true" />
+    </li>
+  )
 }
 
 function capitalizar(texto?: string | null) {
@@ -43,6 +68,7 @@ export default function VistaDia({
   mostrarProfesional,
   sesion,
   fecha,
+  ahora,
 }: Props) {
   const usuarioId = sesion.perfil.id
   const puedeCargarTurnos = sesion.puedeCargarTurnos
@@ -69,16 +95,27 @@ export default function VistaDia({
     )
   }
 
+  // Dónde va la línea de "ahora": antes del primer turno que todavía no
+  // empezó. Solo si la fecha mostrada es hoy.
+  const esHoy = fecha === ahora.fecha
+  const minAhora = minutos(ahora.hora)
+  let indiceAhora = -1
+  if (esHoy) {
+    indiceAhora = turnos.findIndex((t) => minutos(t.hora_inicio) > minAhora)
+    if (indiceAhora === -1) indiceAhora = turnos.length
+  }
+  const marcador = <MarcadorAhora hora={ahora.hora} />
+
   return (
     <ul className="space-y-3">
-      {turnos.map((t) => {
+      {turnos.map((t, i) => {
         // Un turno que aparece pero atiende otra es uno que cargué yo para
         // ella: se puede ver y corregir, pero el registro clínico (marcar
         // realizado/ausente, cargar la nota) es solo de quien atiende.
         const propio = t.profesional_id === usuarioId
         const paraOtra = !propio
         const puedeMarcar =
-          propio && t.estado !== 'cancelado' && yaPaso(t.fecha, hhmm(t.hora_inicio))
+          propio && t.estado !== 'cancelado' && yaPasoRespecto(t.fecha, hhmm(t.hora_inicio), ahora)
 
         const tipo = tipoSesionDe(t.tipo_sesion)
 
@@ -91,8 +128,9 @@ export default function VistaDia({
           : '?'
 
         return (
+          <Fragment key={t.id}>
+          {i === indiceAhora && marcador}
           <li
-            key={t.id}
             className="tarjeta-sombra group relative flex flex-col gap-4 overflow-hidden p-4 sm:flex-row sm:items-center sm:gap-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-marca-300 dark:hover:border-marca-700/60"
           >
             {/* Barra lateral indicadora del tipo de sesión */}
@@ -126,7 +164,10 @@ export default function VistaDia({
               <div className="flex flex-wrap items-baseline gap-x-2.5">
                 <Link
                   href={'/pacientes/' + t.paciente_id}
-                  className="text-base font-bold text-slate-900 transition-colors hover:text-marca-600 dark:text-white dark:hover:text-marca-400"
+                  className={
+                    'text-base font-bold text-slate-900 transition-colors hover:text-marca-600 dark:text-white dark:hover:text-marca-400' +
+                    (t.estado === 'cancelado' ? ' line-through decoration-slate-400' : '')
+                  }
                 >
                   {nombrePaciente}
                 </Link>
@@ -196,12 +237,12 @@ export default function VistaDia({
             {/* Botones de acción rápida */}
             <div className="flex flex-wrap items-center gap-2 pl-1.5 sm:pl-0 no-imprimir sm:ml-auto">
               {puedeMarcar && t.estado !== 'realizado' && (
-                <form action={marcarTurno}>
+                <form action={marcarTurno} className="flex flex-1 sm:flex-none">
                   <input type="hidden" name="turno_id" value={t.id} />
                   <input type="hidden" name="estado" value="realizado" />
                   <BotonEnviar
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-emerald-700 active:scale-95 disabled:opacity-70"
-                    cargando="Realizado"
+                    className={BOTON_RAPIDO + ' bg-emerald-600 text-white shadow-2xs transition-all hover:bg-emerald-700 active:scale-95 disabled:opacity-70'}
+                    cargando="Guardando…"
                   >
                     <IconoCheck className="size-3.5" />
                     <span>Realizado</span>
@@ -210,12 +251,12 @@ export default function VistaDia({
               )}
 
               {puedeMarcar && t.estado !== 'ausente' && (
-                <form action={marcarTurno}>
+                <form action={marcarTurno} className="flex flex-1 sm:flex-none">
                   <input type="hidden" name="turno_id" value={t.id} />
                   <input type="hidden" name="estado" value="ausente" />
                   <BotonEnviar
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-95 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
-                    cargando="Ausente"
+                    className={BOTON_RAPIDO + ' border border-slate-300 bg-white text-slate-700 shadow-2xs transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-95 disabled:opacity-70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300'}
+                    cargando="Guardando…"
                   >
                     <IconoX className="size-3.5" />
                     <span>Ausente</span>
@@ -227,7 +268,7 @@ export default function VistaDia({
                 <Link
                   href={'/turnos/' + t.id + '#observacion'}
                   className={
-                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ' +
+                    BOTON_RAPIDO + ' transition-all ' +
                     (t.tiene_observacion
                       ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                       : 'bg-marca-600 text-white shadow-2xs hover:bg-marca-700')
@@ -240,15 +281,17 @@ export default function VistaDia({
 
               <Link
                 href={'/turnos/' + t.id}
-                className="inline-flex items-center gap-1 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-transparent px-3 py-2 text-sm font-semibold text-slate-600 sm:min-h-0 sm:flex-none sm:px-2.5 sm:py-1.5 sm:text-xs transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <span>Detalle</span>
                 <IconoFlechaDerecha className="size-3.5" />
               </Link>
             </div>
           </li>
+          </Fragment>
         )
       })}
+      {indiceAhora === turnos.length && marcador}
     </ul>
   )
 }

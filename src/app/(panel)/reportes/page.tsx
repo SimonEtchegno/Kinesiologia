@@ -4,7 +4,7 @@ import { IconoDescargar, IconoReportes } from '@/componentes/Iconos'
 import { Encabezado, Metrica, Vacio } from '@/componentes/ui'
 import { nombreCompleto, tipoSesionDe, type TurnoExpandido } from '@/lib/dominio'
 import { turnosEnRango } from '@/lib/datos'
-import { aISO, esISO, formatearFechaCorta, hoyISO } from '@/lib/fechas'
+import { esISO, formatearFechaCorta, hoyISO, primeroDelMes } from '@/lib/fechas'
 import { exigirSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
 
@@ -39,12 +39,11 @@ export default async function PaginaReportes({
 }) {
   // Ya no es una vista del centro: con la visibilidad por profesional (0009)
   // cada una ve sus propios números, así que no hace falta ser admin.
-  await exigirSesion()
+  const sesion = await exigirSesion()
   const sp = await searchParams
 
-  const hoy = hoyISO()
-  const primeroDelMes = aISO(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const desde = esISO(sp.desde) ? sp.desde : primeroDelMes
+  const hoy = hoyISO(sesion.zonaHoraria)
+  const desde = esISO(sp.desde) ? sp.desde : primeroDelMes(hoy)
   const hasta = esISO(sp.hasta) ? sp.hasta : hoy
 
   const supabase = await clienteServidor()

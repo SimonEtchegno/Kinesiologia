@@ -8,7 +8,15 @@ import type {
   TurnoEvento,
   TurnoExpandido,
 } from './dominio'
-import { desdeMinutos, diaSemana, grillaHoraria, minutos, yaPaso } from './fechas'
+import {
+  ZONA_POR_DEFECTO,
+  ahoraEnZona,
+  desdeMinutos,
+  diaSemana,
+  grillaHoraria,
+  minutos,
+  yaPasoRespecto,
+} from './fechas'
 import type { clienteServidor } from './supabase/servidor'
 
 export type Cliente = Awaited<ReturnType<typeof clienteServidor>>
@@ -301,6 +309,8 @@ export async function slotsDisponibles(
   fecha: string,
   duracionMin: number,
   excluir?: string,
+  /** Zona del centro, para descartar los horarios que ya pasaron. */
+  zona: string = ZONA_POR_DEFECTO,
 ): Promise<{ libres: Franja[]; ocupados: Franja[]; atiende: boolean }> {
   const dow = diaSemana(fecha)
 
@@ -322,12 +332,13 @@ export async function slotsDisponibles(
     hasta: minutos(t.hora_fin),
   }))
 
+  const ahora = ahoraEnZona(zona)
   const libres: Franja[] = []
   for (const f of franjas) {
     for (const inicio of grillaHoraria(f.hora_inicio, f.hora_fin, duracionMin)) {
       const desde = minutos(inicio)
       const hasta = desde + duracionMin
-      if (yaPaso(fecha, inicio)) continue
+      if (yaPasoRespecto(fecha, inicio, ahora)) continue
       const solapados = tomados.filter((t) => desde < t.hasta && hasta > t.desde).length
       // Libre = queda lugar para al menos un Ingreso; el chequeo exacto por
       // tipo lo hace capacidadDisponible al confirmar.

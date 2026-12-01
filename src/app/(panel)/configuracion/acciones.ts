@@ -302,11 +302,17 @@ export async function actualizarWhatsapp(_previo: Resultado, datos: FormData): P
 // admin: en un centro compartido, cualquiera de las dueñas podía borrar
 // el historial de la otra sin siquiera poder verlo (ver 0009).
 // ============================================================
-export async function vaciarDatosClinicos(): Promise<void> {
-  await exigirSesion()
+export async function vaciarDatosClinicos(): Promise<Resultado> {
+  const sesion = await exigirSesion()
+  // Borrado irreversible: solo cuentas de administrador. Devolvemos el error
+  // (en vez de redirigir o tirar) para que la pantalla lo muestre.
+  if (!sesion.esAdmin) {
+    return { error: 'Solo un administrador del centro puede vaciar los datos clínicos.' }
+  }
+
   const supabase = await clienteServidor()
   const { error } = await supabase.rpc('vaciar_mis_datos_clinicos')
-  if (error) throw new Error(error.message)
+  if (error) return { error: 'No se pudieron borrar los datos: ' + error.message }
 
   revalidatePath('/', 'layout')
   redirect('/pacientes')

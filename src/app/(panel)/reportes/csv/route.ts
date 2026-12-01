@@ -1,14 +1,10 @@
 import { turnosEnRango } from '@/lib/datos'
 import { ESTADOS, nombreCompleto } from '@/lib/dominio'
-import { aISO, esISO, hhmm, hoyISO } from '@/lib/fechas'
+import { esISO, hhmm, hoyISO, primeroDelMes } from '@/lib/fechas'
 import { obtenerSesion } from '@/lib/sesion'
 import { clienteServidor } from '@/lib/supabase/servidor'
+import { celda } from './celda'
 
-/** Escapa un campo para CSV (comillas dobles y separador). */
-function celda(valor: string | number | null): string {
-  const s = String(valor ?? '')
-  return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
-}
 
 /**
  * UC-12 — Exportación del período consultado.
@@ -22,10 +18,8 @@ export async function GET(request: Request) {
   const desdeCrudo = url.searchParams.get('desde')
   const hastaCrudo = url.searchParams.get('hasta')
 
-  const hoy = hoyISO()
-  const desde = esISO(desdeCrudo)
-    ? desdeCrudo
-    : aISO(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const hoy = hoyISO(sesion.zonaHoraria)
+  const desde = esISO(desdeCrudo) ? desdeCrudo : primeroDelMes(hoy)
   const hasta = esISO(hastaCrudo) ? hastaCrudo : hoy
 
   const supabase = await clienteServidor()
